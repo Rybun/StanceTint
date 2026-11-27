@@ -91,13 +91,17 @@ SLASH_STANCETINT1 = "/stancetint"
 SLASH_STANCETINT2 = "/stint"
 SlashCmdList.STANCETINT = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-  if msg == "on" or msg == "off" then
+  if msg == "debug" then
+    f.debug = not f.debug
+    print("|cff3399ffStanceTint|r depuración " .. (f.debug and "activada" or "desactivada")
+      .. " | registro de combate: " .. (f.cleu and "sí llega" or "no ha llegado nada (se usa la alternativa)"))
+  elseif msg == "on" or msg == "off" then
     DB().enabled = (msg == "on")
     Changed()
     print("|cff3399ffStanceTint|r " .. (DB().enabled and "activado" or "desactivado"))
   elseif EllesmereUI and EllesmereUI.OpenPlugin and EllesmereUI.OpenPlugin(ADDON) then
     return
   else
-    print("|cff3399ffStanceTint|r /stancetint on | off  (el panel no se abre en combate)")
+    print("|cff3399ffStanceTint|r /stancetint on | off | debug  (el panel no se abre en combate)")
   end
 end

@@ -44,12 +44,13 @@ ns.DEFAULTS = {
 --   unit = quién esquiva/bloquea/para ("target" = tu objetivo, "player" = tú)
 --   what = qué resultados activan el proc
 --   time = segundos que dura la ventana para lanzarla
+--   mine = el ataque esquivado tiene que ser tuyo (no de un compañero)
 -- Nombres tal como salen en el juego.
 f.reactive = {
-  ["Abrumar"]  = { unit = "target", what = { DODGE = true }, time = 5 },
+  ["Abrumar"]  = { unit = "target", what = { DODGE = true }, time = 5, mine = true },
   ["Revancha"] = { unit = "player", what = { BLOCK = true, DODGE = true, PARRY = true }, time = 5 },
   -- cliente en inglés
-  ["Overpower"] = { unit = "target", what = { DODGE = true }, time = 5 },
+  ["Overpower"] = { unit = "target", what = { DODGE = true }, time = 5, mine = true },
   ["Revenge"]   = { unit = "player", what = { BLOCK = true, DODGE = true, PARRY = true }, time = 5 },
 }
 
@@ -1098,6 +1099,36 @@ function f:FullReset()
   self:BuildStances()
 end
 
+-- ¿De quién era el ataque que esquivó tu objetivo?
+-- UNIT_COMBAT avisa de las esquivas de tu objetivo pero no dice quién atacaba,
+-- así que con un compañero pegando Abrumar se encendía con sus esquivas.
+--   * Registro de combate (si el juego se lo da a los addons): dice quién
+--     atacó; solo cuentan tus ataques (golpes automáticos y habilidades).
+--   * Si no: solo, todas las esquivas son tuyas. En grupo solo cuenta la que
+--     coincide (medio segundo) con una habilidad tuya; tus golpes automáticos
+--     no se pueden distinguir de los de los demás.
+f.mineWindow = 0.5
+f.pendingMine = {}   -- nombre -> GetTime() de una esquiva por confirmar
+
+local function InGroup()
+  if IsInGroup then return IsInGroup() and true or false end
+  return (GetNumGroupMembers and GetNumGroupMembers() or 0) > 0
+end
+
+function f:Debug(msg)
+  if self.debug then print("|cff3399ffStanceTint|r " .. msg) end
+end
+
+-- Abre la ventana de proc de una reactiva
+function f:OpenProc(name, rule, why)
+  self.procUntil[name] = GetTime() + (rule.time or 5)
+  self.pendingMine[name] = nil
+  self:Debug(("%s disponible (%s)"):format(name, why))
+  -- al caducar, repintar
+  C_Timer.After((rule.time or 5) + 0.05, function() f:Schedule("tint") end)
+  self:Schedule("tint")
+end
+
 -- Abre la ventana de proc de las reactivas que encajan con este aviso de combate
 -- action = resultado ("DODGE", "PARRY", "BLOCK", "WOUND"...); flag = matiz del golpe
 -- (un bloqueo parcial llega como action "WOUND" con flag "BLOCK")
@@ -1105,21 +1136,61 @@ function f:OnUnitCombat(unit, action, flag)
   if unit == nil or action == nil or isSecret(unit) or isSecret(action) then return end
   if isSecret(flag) then flag = nil end
   local now = GetTime()
-  local changed = false
   for name, rule in pairs(self.reactive) do
     if type(rule) == "table" and rule.unit == unit and rule.what
         and (rule.what[action] or (flag and rule.what[flag])) then
-      self.procUntil[name] = now + (rule.time or 5)
-      changed = true
-      -- al caducar, repintar
-      C_Timer.After((rule.time or 5) + 0.05, function() f:Schedule("tint") end)
+      if not rule.mine then
+        self:OpenProc(name, rule, "aviso de combate")
+      elseif self.cleu then
+        -- lo decide el registro de combate, que sabe quién atacó
+      elseif not InGroup() then
+        self:OpenProc(name, rule, "esquiva de tu objetivo, vas solo")
+      elseif now - (self.lastCastT or 0) <= self.mineWindow then
+        self:OpenProc(name, rule, "esquiva junto a una habilidad tuya")
+      else
+        -- puede ser de un compañero: solo cuenta si llega una habilidad tuya enseguida
+        self.pendingMine[name] = now
+        self:Debug(("esquiva de tu objetivo en grupo: %s no se activa salvo que coincida con una habilidad tuya"):format(name))
+      end
     end
   end
-  if changed then self:Schedule("tint") end
+end
+
+-- Registro de combate: solo tus ataques esquivados (si el juego lo da)
+function f:OnCombatLog()
+  if not CombatLogGetCurrentEventInfo then return end
+  -- llegan eventos: a partir de ahora Abrumar lo decide el registro
+  self.cleu = true
+  local _, sub, _, src, _, _, _, dst, _, _, _, a12, _, _, a15 = CombatLogGetCurrentEventInfo()
+  if isSecret(sub) or isSecret(src) or isSecret(dst) then return end
+  if src ~= self.playerGUID then return end
+  local miss
+  if sub == "SWING_MISSED" then miss = a12
+  elseif sub == "SPELL_MISSED" or sub == "RANGE_MISSED" then miss = a15 end
+  if miss == nil or isSecret(miss) then return end
+  local target = UnitGUID and UnitGUID("target")
+  if isSecret(target) then target = nil end
+  for name, rule in pairs(self.reactive) do
+    if type(rule) == "table" and rule.mine and rule.what and rule.what[miss]
+        and (rule.unit ~= "target" or target == nil or dst == target) then
+      self:OpenProc(name, rule, "registro de combate: tu ataque esquivado")
+    end
+  end
 end
 
 -- Al lanzar la reactiva se gasta el proc
 function f:OnSpellCast(spellID)
+  local now = GetTime()
+  self.lastCastT = now
+  -- una esquiva en grupo que coincide con esta habilidad tuya: era tuya
+  for name, t in pairs(self.pendingMine) do
+    local rule = self.reactive[name]
+    if rule and now - t <= self.mineWindow then
+      self:OpenProc(name, rule, "esquiva junto a una habilidad tuya")
+    else
+      self.pendingMine[name] = nil
+    end
+  end
   if type(spellID) ~= "number" or isSecret(spellID) then return end
   local name = self:NameOf(spellID)
   if name and self.procUntil[name] then
@@ -1163,6 +1234,12 @@ function f:Start()
   SafeRegister("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW")
   SafeRegister("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE")
   SafeRegister("UNIT_COMBAT", "player", "target")
+  -- Registro de combate, si el juego se lo da a los addons (en el WoW moderno no)
+  self.playerGUID = UnitGUID and UnitGUID("player")
+  if CombatLogGetCurrentEventInfo and not (C_EventUtils and C_EventUtils.IsEventValid
+      and not C_EventUtils.IsEventValid("COMBAT_LOG_EVENT_UNFILTERED")) then
+    pcall(self.RegisterEvent, self, "COMBAT_LOG_EVENT_UNFILTERED")
+  end
   SafeRegister("UNIT_SPELLCAST_SUCCEEDED", "player")
   SafeRegister("PLAYER_TARGET_CHANGED")
 
@@ -1198,6 +1275,8 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
   elseif event == "PLAYER_LOGIN" then
     if not self.db then self:LoadDB() end
     self:Start()
+  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
+    self:OnCombatLog()
   elseif event == "UNIT_COMBAT" then
     self:OnUnitCombat(arg1, arg2, arg3)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -1205,7 +1284,10 @@ f:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
   elseif event == "PLAYER_TARGET_CHANGED" then
     -- Abrumar va ligado al objetivo que esquivó
     for name, rule in pairs(self.reactive) do
-      if type(rule) == "table" and rule.unit == "target" then self.procUntil[name] = nil end
+      if type(rule) == "table" and rule.unit == "target" then
+        self.procUntil[name] = nil
+        self.pendingMine[name] = nil
+      end
     end
     self:Schedule("tint")
   elseif event == "UNIT_POWER_FREQUENT" then

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3
+- **Fixed:** Overpower lit up when your target dodged someone else's attack (a party member's), showing it as usable when it wasn't. Now only **your** attacks count:
+  - If the game gives addons the combat log, it's used to check who attacked (your auto attacks and abilities).
+  - Otherwise: solo, every dodge of your target is yours; in a group, a dodge only counts when it matches one of your abilities within half a second (your auto attacks can't be told apart from the others').
+- `/stancetint debug` prints when and why a reactive ability becomes available, and whether the combat log reaches the addon.
+
 ## 3.2
 - **Proc glow on the Cooldown Manager:** Overpower and Revenge now glow on EllesmereUI's Cooldown Manager icons while their proc is active, in any stance, like on the action bars.
 - The glow color option applies to both the action bars and the Cooldown Manager.

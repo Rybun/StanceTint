@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: StanceTint
 ## Notes: Tiñe en las barras y el Cooldown Manager de EllesmereUI las habilidades que requieren otra actitud o forma (sin WeakAuras)
-## Version: 3.2
+## Version: 3.3
 ## Author: Rybun
 ## X-License: MIT
 ## Dependencies: EllesmereUI

@@ -49,11 +49,13 @@ En el panel de EllesmereUI, sección **StanceTint**, o con **`/stancetint`**:
 
 - `/stancetint` o `/stint` — abre la sección en el panel de EllesmereUI.
 - `/stancetint on` / `/stancetint off` — activa o desactiva el addon.
+- `/stancetint debug` — escribe en el chat cuándo y por qué se activa una reactiva, y si llega el registro de combate.
 
 ### Cómo funciona y limitaciones
 
 - Una habilidad «requiere otra actitud» si su tooltip tiene una línea roja con el nombre de una actitud (o las palabras *Actitud*, *Forma*, *Stance*, *Form*). El resultado se guarda por actitud y por hechizo, así que tras pasar una vez por cada actitud ya no se vuelve a leer ningún tooltip. En combate, lo que no esté guardado no se puede leer y se deja como está.
-- Fuera de su actitud el juego no avisa del proc de Abrumar ni de Revancha, así que se detecta con los avisos de combate: tu objetivo esquiva (Abrumar) o tú esquivas, bloqueas o paras (Revancha). La ventana dura 5 segundos y se cierra al lanzar la habilidad o al cambiar de objetivo.
+- Fuera de su actitud el juego no avisa del proc de Abrumar ni de Revancha, así que se detecta con los avisos de combate: tu objetivo esquiva **un ataque tuyo** (Abrumar) o tú esquivas, bloqueas o paras (Revancha). La ventana dura 5 segundos y se cierra al lanzar la habilidad o al cambiar de objetivo.
+- Para saber que el ataque esquivado era tuyo se usa el registro de combate si el juego se lo da a los addons. Si no, yendo solo vale cualquier esquiva de tu objetivo; en grupo solo cuenta la que coincide con una habilidad tuya, así que ahí no se detectan las esquivas de tus golpes automáticos. `/stancetint debug` dice qué se está usando.
 - En el Cooldown Manager el tinte va en una capa propia encima de cada icono, por debajo del barrido y del contador del enfriamiento: EllesmereUI no deja modificar sus iconos. Esa capa es **cuadrada**: con iconos redondos u otras formas se verá un cuadrado encima.
 - En el Cooldown Manager la comprobación usa el tooltip del hechizo, no el del botón.
 - Si el juego también marca el proc, el brillo de EllesmereUI y el de StanceTint pueden salir a la vez.
@@ -103,11 +105,13 @@ The settings page is in Spanish.
 
 - `/stancetint` or `/stint` — opens the section in the EllesmereUI panel.
 - `/stancetint on` / `/stancetint off` — enables or disables the addon.
+- `/stancetint debug` — prints when and why a reactive ability becomes available, and whether the combat log reaches the addon.
 
 ### How it works & limitations
 
 - An ability "requires another stance" if its tooltip has a red line with a stance name (or the words *Actitud*, *Forma*, *Stance*, *Form*). The result is cached per stance and per spell, so once you've been in every stance no tooltip is read again. In combat, anything not cached can't be read and is left as is.
-- Outside its stance the game doesn't flag the Overpower or Revenge proc, so it's detected from combat feedback: your target dodges (Overpower), or you dodge, block or parry (Revenge). The window lasts 5 seconds and closes when you cast the ability or change target.
+- Outside its stance the game doesn't flag the Overpower or Revenge proc, so it's detected from combat feedback: your target dodges **one of your attacks** (Overpower), or you dodge, block or parry (Revenge). The window lasts 5 seconds and closes when you cast the ability or change target.
+- To know the dodged attack was yours, the combat log is used if the game gives it to addons. Otherwise, solo, any dodge of your target counts; in a group only one matching one of your abilities does, so dodges of your auto attacks aren't detected there. `/stancetint debug` tells you which is in use.
 - On the Cooldown Manager the tint is drawn on StanceTint's own layer over each icon, below the cooldown swipe and countdown: EllesmereUI doesn't allow modifying its icons. That layer is **square**: with round or other icon shapes you'll see a square on top.
 - On the Cooldown Manager the check uses the spell's tooltip, not the button's.
 - If the game also flags the proc, EllesmereUI's glow and StanceTint's can show at the same time.
